@@ -53,3 +53,8 @@
 ## הערה טכנית
 
 הכלי משתמש ב-Apple IOBluetooth framework: `IOBluetoothDevice.pairedDevices()`, `IOBluetoothHandsFreeDevice`, `connect()`, `connectSCO()` ו-`transferAudioToComputer()`. תוצאות בפועל תלויות בדגם הטלפון, בגרסת macOS ובהרשאות המערכת.
+
+
+## Build status
+
+The macOS build is executed by GitHub Actions on an Apple Silicon-compatible macOS runner. Download the ZIP from the workflow run's Artifacts section after a successful run.
