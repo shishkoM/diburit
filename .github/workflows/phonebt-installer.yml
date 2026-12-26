@@ -1,0 +1,30 @@
+name: Build PhoneBT installer
+on:
+  push:
+    branches: [phonebt-installer]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: icoainc/phonebt
+          ref: main
+      - name: Build
+        run: swift build -c release
+      - name: Package
+        run: |
+          set -eu
+          BIN=$(swift build -c release --show-bin-path)
+          mkdir -p payload/usr/local/bin dist
+          cp "$BIN/PhoneBT" payload/usr/local/bin/phonebt
+          chmod +x payload/usr/local/bin/phonebt
+          pkgbuild --root payload --identifier com.shishkom.phonebt --version 1.0 --install-location / PhoneBT-macOS.pkg
+          mv PhoneBT-macOS.pkg dist/
+          shasum -a 256 dist/PhoneBT-macOS.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneBT-macOS-installer
+          path: dist/*.pkg
