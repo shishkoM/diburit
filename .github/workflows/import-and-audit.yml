@@ -1,0 +1,66 @@
+name: Import Diburit source and audit macOS compatibility
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-and-audit:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Download original source
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 \
+            "https://gitlab.com/YAHBDK/diburit/-/archive/main/diburit-main.zip" \
+            -o /tmp/diburit-source.zip
+          mkdir -p /tmp/source
+          ditto -x -k /tmp/diburit-source.zip /tmp/source
+          SOURCE_DIR="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          test -n "$SOURCE_DIR"
+          rsync -a --exclude='.git' "$SOURCE_DIR/" "$GITHUB_WORKSPACE/"
+          rm -f "$GITHUB_WORKSPACE/.github/workflows/import-and-audit.yml"
+
+      - name: Commit original source into this repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Import original Diburit source"
+            git push
+          fi
+
+      - name: Audit macOS blockers
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "# macOS compatibility audit"
+            echo
+            echo "Generated on: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            echo "This is an audit, not a macOS application build."
+            echo
+            echo "## Windows-only components detected"
+            grep -RniE 'import winreg|ctypes\.WinDLL|HfpBridge\.exe|Voice\.exe|Windows\.ApplicationModel|Windows\.Devices' app || true
+            echo
+            echo "## Current conclusion"
+            echo "The checked-in application is a Windows 11 application. Its HFP call-control and audio bridge is implemented with Windows APIs in C#; packaging the existing Python entry point as a macOS .app would not make those features work. A native macOS Bluetooth HFP/SCO backend and macOS-specific tray, popup, installer, recorder, and ringer integrations must be implemented before a usable Mac app can be released."
+          } > macos-compatibility-audit.md
+
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-compatibility-audit
+          path: macos-compatibility-audit.md
