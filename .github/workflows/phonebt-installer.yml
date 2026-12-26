@@ -1,4 +1,5 @@
 name: Build PhoneBT installer
+# Trigger a fresh verified build after enabling this workflow.
 on:
   push:
     branches: [phonebt-installer]
