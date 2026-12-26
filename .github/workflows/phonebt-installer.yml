@@ -12,6 +12,16 @@ jobs:
         with:
           repository: icoainc/phonebt
           ref: main
+      - name: Checkout PhoneBT patch
+        uses: actions/checkout@v4
+        with:
+          repository: shishkoM/diburit
+          ref: phonebt-installer
+          path: .phonebt-build-config
+      - name: Apply HFP connection fix
+        run: |
+          set -eu
+          patch --batch --forward -p1 < .phonebt-build-config/patches/hfp-connect-event-race.patch
       - name: Build
         run: swift build -c release
       - name: Package
