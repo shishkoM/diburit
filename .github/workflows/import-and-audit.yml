@@ -1,6 +1,9 @@
 name: Import Diburit source and audit macOS compatibility
 
 on:
+  push:
+    paths:
+      - .github/workflows/import-and-audit.yml
   workflow_dispatch:
 
 permissions:
@@ -27,7 +30,6 @@ jobs:
           SOURCE_DIR="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
           test -n "$SOURCE_DIR"
           rsync -a --exclude='.git' "$SOURCE_DIR/" "$GITHUB_WORKSPACE/"
-          rm -f "$GITHUB_WORKSPACE/.github/workflows/import-and-audit.yml"
 
       - name: Commit original source into this repository
         shell: bash
