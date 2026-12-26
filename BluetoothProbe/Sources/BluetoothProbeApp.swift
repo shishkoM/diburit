@@ -41,6 +41,7 @@ final class BluetoothProbe: NSObject, ObservableObject, IOBluetoothHandsFreeDevi
 
     override init() {
         super.init()
+        logText = ""
         append("Diburit Bluetooth Probe הופעל.")
         append("גרסת macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
         append("ארכיטקטורה: \(Self.architecture)")
