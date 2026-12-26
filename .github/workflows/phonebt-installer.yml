@@ -19,21 +19,22 @@ jobs:
           repository: shishkoM/diburit
           ref: phonebt-installer
           path: .phonebt-build-config
-      - name: Apply HFP connection fix
+      - name: Apply and verify HFP connection fix
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+
           path = Path("Sources/HFPCore/HFPDevice.swift")
           source = path.read_text()
-          old = """        // connect() initiates SLC (Service Level Connection) automatically
-                  device.connect()
-
-                  // Wait for connection event with timeout
-                  let stream = eventStream.makeStream()
-          """
-          new = """        // Subscribe before initiating the connection so an early delegate
+          start_marker = "        // connect() initiates SLC (Service Level Connection) automatically"
+          end_marker = "        let deadline = Date()"
+          if source.count(start_marker) != 1 or source.count(end_marker) != 1:
+              raise SystemExit("Unexpected upstream HFPDevice.swift structure; refusing to build.")
+          start = source.index(start_marker)
+          end = source.index(end_marker, start)
+          replacement = """        // Subscribe before initiating the connection so an early delegate
                   // callback cannot be missed.
                   let stream = eventStream.makeStream()
 
@@ -42,14 +43,20 @@ jobs:
 
                   // Wait for connection event with timeout
           """
-          if source.count(old) != 1:
-              raise SystemExit(f"Expected exactly one original HFP block, found {source.count(old)}.")
-          path.write_text(source.replace(old, new, 1))
-          print("Applied HFP event-subscription ordering fix.")
+          source = source[:start] + replacement + source[end:]
+          path.write_text(source)
+
+          updated = path.read_text()
+          subscribe = updated.index("let stream = eventStream.makeStream()", start)
+          connect = updated.index("device.connect()", start)
+          if subscribe >= connect:
+              raise SystemExit("HFP fix verification failed: event stream is not subscribed before connect().")
+          print("PASS: HFP event stream subscription occurs before device.connect().")
           PY
       - name: Build
         run: swift build -c release
       - name: Package
+        shell: bash
         run: |
           set -euo pipefail
           BIN="$(swift build -c release --show-bin-path)"
