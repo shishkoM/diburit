@@ -13,29 +13,66 @@ jobs:
         with:
           repository: icoainc/phonebt
           ref: main
-      - name: Checkout PhoneBT patch
+      - name: Checkout PhoneBT build config
         uses: actions/checkout@v4
         with:
           repository: shishkoM/diburit
           ref: phonebt-installer
           path: .phonebt-build-config
       - name: Apply HFP connection fix
+        shell: bash
         run: |
-          set -eu
-          patch --batch --forward -p1 < .phonebt-build-config/patches/hfp-connect-event-race.patch
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("Sources/HFPCore/HFPDevice.swift")
+          source = path.read_text()
+          old = """        // connect() initiates SLC (Service Level Connection) automatically
+                  device.connect()
+
+                  // Wait for connection event with timeout
+          """
+          new = """        // Subscribe before initiating the connection so an early delegate
+                  // callback cannot be missed.
+                  let stream = eventStream.makeStream()
+                  logger.info("Registered for HFP connection events; starting connection")
+
+                  // connect() initiates SLC (Service Level Connection) automatically
+                  device.connect()
+
+                  // Wait for connection event with timeout
+          """
+          if old not in source:
+              raise SystemExit("Expected HFP connect block was not found; refusing to modify source.")
+          if source.count(old) != 1:
+              raise SystemExit(f"Expected exactly one HFP connect block, found {source.count(old)}.")
+          source = source.replace(old, new, 1)
+          # The original stream creation immediately below the connect call is now redundant.
+          duplicate = "        let stream = eventStream.makeStream()\n"
+          # Keep the newly inserted declaration and remove the later original declaration only.
+          marker = "                  // Wait for connection event with timeout\n"
+          before, after = source.split(marker, 1)
+          if duplicate in after:
+              after = after.replace(duplicate, "", 1)
+          path.write_text(before + marker + after)
+          print("Applied HFP event-subscription ordering fix.")
+          PY
       - name: Build
         run: swift build -c release
       - name: Package
         run: |
-          set -eu
-          BIN=$(swift build -c release --show-bin-path)
+          set -euo pipefail
+          BIN="$(swift build -c release --show-bin-path)"
+          test -x "$BIN/PhoneBT"
           mkdir -p payload/usr/local/bin dist
           cp "$BIN/PhoneBT" payload/usr/local/bin/phonebt
-          chmod +x payload/usr/local/bin/phonebt
+          chmod 755 payload/usr/local/bin/phonebt
           pkgbuild --root payload --identifier com.shishkom.phonebt --version 1.0 --install-location / PhoneBT-macOS.pkg
           mv PhoneBT-macOS.pkg dist/
+          test -s dist/PhoneBT-macOS.pkg
           shasum -a 256 dist/PhoneBT-macOS.pkg
       - uses: actions/upload-artifact@v4
         with:
           name: PhoneBT-macOS-installer
-          path: dist/*.pkg
+          path: dist/PhoneBT-macOS.pkg
+          if-no-files-found: error
