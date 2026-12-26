@@ -1,0 +1,22 @@
+diff --git a/Sources/HFPCore/HFPDevice.swift b/Sources/HFPCore/HFPDevice.swift
+--- a/Sources/HFPCore/HFPDevice.swift
++++ b/Sources/HFPCore/HFPDevice.swift
+@@ -72,10 +72,11 @@ public final class HFPDevice: @unchecked Sendable {
+     public func connect(timeout: TimeInterval = 15) async throws {
+         logger.info("Connecting to \(deviceName)...")
+ 
+-        // connect() initiates SLC (Service Level Connection) automatically
+-        device.connect()
+-
+-        // Wait for connection event with timeout
++        // Subscribe before initiating the connection. IOBluetooth may deliver
++        // the delegate callback immediately; subscribing afterwards can miss it
++        // and leave the caller waiting until the timeout.
+         let stream = eventStream.makeStream()
++        logger.info("Registered for HFP connection events; starting connection")
++
++        // connect() initiates SLC (Service Level Connection) automatically
++        device.connect()
++
++        // Wait for connection event with timeout
+         let deadline = Date().addingTimeInterval(timeout)
