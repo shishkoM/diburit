@@ -1,0 +1,14 @@
+{
+  "version": "1.16.2",
+  "notes": "- הודעה ברורה בעברית כששירות חומת האש של Windows כבוי, עם הסבר מה לעשות\n- הודעה ברורה במחשב עם Windows ישן: לשיחות דרך המחשב צריך Windows 11\n- דף ההסבר תוקן בהתאם",
+  "setup": {
+    "url": "https://gitlab.com/api/v4/projects/YAHBDK%2Fdiburit/packages/generic/diburit/1.16.2/Diburit-Setup.exe",
+    "sha256": "3b103ee555ece408f8f43758b2e641dd4641cf2e897d4f68e4e111cce60f68ca",
+    "size": 20681605
+  },
+  "portable": {
+    "url": "https://gitlab.com/api/v4/projects/YAHBDK%2Fdiburit/packages/generic/diburit/1.16.2/Diburit-Portable.exe",
+    "sha256": "24ee735e62d909b85746048c35ae03f2fb38e1bb22d5dc9143f40ec62ca8fd0b",
+    "size": 20682660
+  }
+}
