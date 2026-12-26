@@ -24,7 +24,7 @@ struct BluetoothItem: Identifiable {
 }
 
 @MainActor
-final class BluetoothProbe: ObservableObject, IOBluetoothHandsFreeDeviceDelegate {
+final class BluetoothProbe: NSObject, ObservableObject, IOBluetoothHandsFreeDeviceDelegate {
     @Published var devices: [BluetoothItem] = []
     @Published var selectedID: String?
     @Published var logText = ""
@@ -43,6 +43,7 @@ final class BluetoothProbe: ObservableObject, IOBluetoothHandsFreeDeviceDelegate
         append("Diburit Bluetooth Probe הופעל.")
         append("גרסת macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
         append("ארכיטקטורה: \(Self.architecture)")
+        super.init()
         refreshDevices()
     }
 
