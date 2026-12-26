@@ -34,6 +34,7 @@ final class BluetoothProbe: NSObject, ObservableObject, IOBluetoothHandsFreeDevi
 
     private var handsFree: IOBluetoothHandsFreeDevice?
     private var selectedDevice: IOBluetoothDevice?
+    private var hfpTimeoutWorkItem: DispatchWorkItem?
 
     var selectedItem: BluetoothItem? {
         devices.first { $0.id == selectedID }
@@ -89,8 +90,16 @@ final class BluetoothProbe: NSObject, ObservableObject, IOBluetoothHandsFreeDevi
         }
         handsFree = manager
         busy = true
+        hfpTimeoutWorkItem?.cancel()
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, self.busy, !self.hfpConnected else { return }
+            self.busy = false
+            self.append("TIMEOUT: לא התקבל אירוע התחברות HFP בתוך 20 שניות. ייתכן שההתקן לא מגיב, ששירות HFP אינו זמין, או שאירועי delegate אינם מגיעים. אפשר לנסות שוב לאחר ניתוק/צימוד מחדש.")
+        }
+        hfpTimeoutWorkItem = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: timeout)
         manager.connect()
-        append("נשלחה בקשת התחברות לשירות HFP. ממתין לתוצאת Apple IOBluetooth.")
+        append("נשלחה בקשת התחברות לשירות HFP. יופעל Timeout אוטומטי לאחר 20 שניות אם לא תתקבל תשובה.")
     }
 
     func connectSCO() {
@@ -133,8 +142,9 @@ final class BluetoothProbe: NSObject, ObservableObject, IOBluetoothHandsFreeDevi
 
     nonisolated func handsFree(_ device: IOBluetoothHandsFree!, connected: NSNumber!) {
         Task { @MainActor in
-            self.hfpConnected = connected?.boolValue ?? true
+            self.hfpTimeoutWorkItem?.cancel()
             self.busy = false
+            self.hfpConnected = connected?.boolValue ?? true
             self.append("אירוע HFP connected: \(connected?.stringValue ?? "true").")
             if self.hfpConnected {
                 self.append("חיבור שירות HFP/SLC פעיל.")
@@ -144,6 +154,7 @@ final class BluetoothProbe: NSObject, ObservableObject, IOBluetoothHandsFreeDevi
 
     nonisolated func handsFree(_ device: IOBluetoothHandsFree!, disconnected: NSNumber!) {
         Task { @MainActor in
+            self.hfpTimeoutWorkItem?.cancel()
             self.hfpConnected = false
             self.scoConnected = false
             self.busy = false
