@@ -1,0 +1,69 @@
+name: Build PhoneBT installer
+on:
+  push:
+    branches: [phonebt-installer]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: icoainc/phonebt
+          ref: main
+      - name: Apply and verify HFP connection fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("Sources/HFPCore/HFPDevice.swift")
+          source = path.read_text()
+          pattern = re.compile(
+              r'(?P<indent>\s*)// connect\(\) initiates SLC \(Service Level Connection\) automatically\n'
+              r'(?P=indent)device\.connect\(\)\n\n'
+              r'(?P=indent)// Wait for connection event with timeout\n'
+              r'(?P=indent)let stream = eventStream\.makeStream\(\)'
+          )
+          replacement = (
+              '        // Subscribe before initiating the connection so an early delegate\n'
+              '        // callback cannot be missed.\n'
+              '        let stream = eventStream.makeStream()\n\n'
+              '        // connect() initiates SLC (Service Level Connection) automatically\n'
+              '        device.connect()\n\n'
+              '        // Wait for connection event with timeout'
+          )
+          updated, count = pattern.subn(replacement, source)
+          if count != 1:
+              raise SystemExit(f"Expected exactly one original connect block; found {count}. Refusing to build.")
+          path.write_text(updated)
+          check = path.read_text()
+          method = check.index("public func connect")
+          if check.index("let stream = eventStream.makeStream()", method) > check.index("device.connect()", method):
+              raise SystemExit("HFP fix verification failed.")
+          print("PASS: stream subscription precedes device.connect().")
+          PY
+      - name: Build
+        run: swift build -c release
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN="$(swift build -c release --show-bin-path)"
+          test -x "$BIN/PhoneBT"
+          mkdir -p payload/usr/local/bin dist
+          cp "$BIN/PhoneBT" payload/usr/local/bin/phonebt
+          chmod 755 payload/usr/local/bin/phonebt
+          pkgbuild --root payload --identifier com.shishkom.phonebt --version 1.0 --install-location / PhoneBT-macOS.pkg
+          mv PhoneBT-macOS.pkg dist/
+          test -s dist/PhoneBT-macOS.pkg
+          shasum -a 256 dist/PhoneBT-macOS.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneBT-macOS-installer
+          path: dist/PhoneBT-macOS.pkg
+          if-no-files-found: error
