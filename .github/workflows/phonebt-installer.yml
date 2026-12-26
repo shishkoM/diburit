@@ -2,6 +2,7 @@ name: Build PhoneBT installer
 on:
   push:
     branches: [phonebt-installer]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
