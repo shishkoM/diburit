@@ -31,30 +31,20 @@ jobs:
                   device.connect()
 
                   // Wait for connection event with timeout
+                  let stream = eventStream.makeStream()
           """
           new = """        // Subscribe before initiating the connection so an early delegate
                   // callback cannot be missed.
                   let stream = eventStream.makeStream()
-                  logger.info("Registered for HFP connection events; starting connection")
 
                   // connect() initiates SLC (Service Level Connection) automatically
                   device.connect()
 
                   // Wait for connection event with timeout
           """
-          if old not in source:
-              raise SystemExit("Expected HFP connect block was not found; refusing to modify source.")
           if source.count(old) != 1:
-              raise SystemExit(f"Expected exactly one HFP connect block, found {source.count(old)}.")
-          source = source.replace(old, new, 1)
-          # The original stream creation immediately below the connect call is now redundant.
-          duplicate = "        let stream = eventStream.makeStream()\n"
-          # Keep the newly inserted declaration and remove the later original declaration only.
-          marker = "                  // Wait for connection event with timeout\n"
-          before, after = source.split(marker, 1)
-          if duplicate in after:
-              after = after.replace(duplicate, "", 1)
-          path.write_text(before + marker + after)
+              raise SystemExit(f"Expected exactly one original HFP block, found {source.count(old)}.")
+          path.write_text(source.replace(old, new, 1))
           print("Applied HFP event-subscription ordering fix.")
           PY
       - name: Build
